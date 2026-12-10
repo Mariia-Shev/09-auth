@@ -20,7 +20,7 @@ export async function proxy(request: NextRequest) {
 
   if (accessToken) {
     return isPublicRoute
-      ? NextResponse.redirect(new URL("/profile", request.url))
+      ? NextResponse.redirect(new URL("/", request.url))
       : NextResponse.next();
   }
 
@@ -38,14 +38,26 @@ export async function proxy(request: NextRequest) {
             Boolean(parsed.value),
           );
 
-        // Pass the new tokens to the server components of this request...
+        // Pass the new tokens to the server components of this request
+        // through a copy of the request headers (request.cookies is not modified).
+        const requestCookies = new Map(
+          request.cookies.getAll().map(({ name, value }) => [name, value]),
+        );
         parsedCookies.forEach(({ name, value }) =>
-          request.cookies.set(name, value),
+          requestCookies.set(name, value),
+        );
+        const requestHeaders = new Headers(request.headers);
+        requestHeaders.set(
+          "cookie",
+          Array.from(
+            requestCookies,
+            ([name, value]) => `${name}=${value}`,
+          ).join("; "),
         );
 
         const response = isPublicRoute
-          ? NextResponse.redirect(new URL("/profile", request.url))
-          : NextResponse.next({ request: { headers: request.headers } });
+          ? NextResponse.redirect(new URL("/", request.url))
+          : NextResponse.next({ request: { headers: requestHeaders } });
 
         // ...and save them in the browser.
         parsedCookies.forEach((parsed) =>
